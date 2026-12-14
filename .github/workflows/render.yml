@@ -1,0 +1,225 @@
+name: blender-render
+
+# Headless Blender render farm on GitHub Actions.
+# Blender is NOT preinstalled on runners, so we download a pinned tarball
+# (cached after the first run). Frame ranges are rendered in parallel on
+# separate runners (one PNG per frame), then stitched with ffmpeg.
+
+run-name: blender ${{ inputs.frames }}f · ${{ inputs.chunks }} jobs · ${{ inputs.engine }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      frames:
+        description: "Total frames"
+        required: true
+        default: "300"
+      fps:
+        description: "Frames per second (metadata only; stitch uses it)"
+        required: true
+        default: "30"
+      chunks:
+        description: "Parallel jobs"
+        required: true
+        default: "2"
+      res_x:
+        description: "Render width"
+        required: true
+        default: "540"
+      res_y:
+        description: "Render height"
+        required: true
+        default: "960"
+      samples:
+        description: "Cycles samples (ignored for Eevee)"
+        required: true
+        default: "32"
+      engine:
+        description: "Render engine"
+        required: true
+        default: "CYCLES"
+        type: choice
+        options: [CYCLES, BLENDER_EEVEE_NEXT]
+      start_frame:
+        description: "Quick single-frame preview (1-based). Leave 0 for full."
+        required: false
+        default: "0"
+      publish_release:
+        description: "Attach mp4 to a Release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: blender-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BLENDER_VERSION: "4.2.1"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.split.outputs.matrix }}
+      total: ${{ steps.split.outputs.total }}
+    steps:
+      - name: Split frames into chunks
+        id: split
+        env:
+          FRAMES: ${{ inputs.frames }}
+          CHUNKS: ${{ inputs.chunks }}
+          START: ${{ inputs.start_frame }}
+        run: |
+          node - <<'JS'
+          const fs = require('fs');
+          const start = parseInt(process.env.START, 10) || 0;
+          const total = Math.max(1, parseInt(process.env.FRAMES, 10) || 300);
+          const wanted = Math.max(1, parseInt(process.env.CHUNKS, 10) || 1);
+          let include;
+          if (start > 0) {
+            include = [{index: 0, start, end: start, frames: 1}];
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `total=1\n`);
+          } else {
+            const chunks = Math.min(wanted, total);
+            const per = Math.ceil(total / chunks);
+            include = [];
+            for (let i = 0; i < chunks; i++) {
+              const s = 1 + i * per;
+              const e = Math.min(total, s + per - 1);
+              if (s > e) break;
+              include.push({index: i, start: s, end: e, frames: e - s + 1});
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `total=${total}\n`);
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({include})}\n`);
+          console.log(JSON.stringify(include));
+          JS
+
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download Blender (cached)
+        uses: actions/cache@v4
+        id: blender-cache
+        with:
+          path: ${{ runner.temp }}/blender
+          key: blender-${{ env.BLENDER_VERSION }}-linux-x64
+
+      - name: Extract Blender
+        if: steps.blender-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${{ runner.temp }}/blender"
+          curl -sL -o /tmp/blender.tar.xz \
+            "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-$BLENDER_VERSION-linux-x64.tar.xz"
+          tar -xJf /tmp/blender.tar.xz -C "${{ runner.temp }}/blender" --strip-components=1
+          ls "${{ runner.temp }}/blender"
+
+      - name: Render frames ${{ matrix.start }}-${{ matrix.end }}
+        run: |
+          mkdir -p "out/chunk-${{ matrix.index }}"
+          BIN="${{ runner.temp }}/blender/blender"
+          "$BIN" --version
+          "$BIN" --background --python blender/scene.py -- \
+            --out "out/chunk-${{ matrix.index }}/frame_" \
+            --res-x "${{ inputs.res_x }}" \
+            --res-y "${{ inputs.res_y }}" \
+            --samples "${{ inputs.samples }}" \
+            --engine "${{ inputs.engine }}" \
+            --frames ${{ matrix.start }} ${{ matrix.end }}
+          ls "out/chunk-${{ matrix.index }}" | head -5
+          echo "frames: $(ls out/chunk-${{ matrix.index }}/*.png 2>/dev/null | wc -l)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.index }}
+          path: out/chunk-${{ matrix.index }}/*.png
+          retention-days: 7
+          if-no-files-found: error
+
+  stitch:
+    needs: [plan, render]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          merge-multiple: true
+          path: frames
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -1
+
+      - name: Stitch PNG sequence into mp4
+        env:
+          FPS: ${{ inputs.fps }}
+          SINGLE: ${{ inputs.start_frame }}
+        run: |
+          ls frames | head -5
+          echo "total pngs: $(ls frames/*.png | wc -l)"
+          if [ "$SINGLE" != "0" ] && [ -n "$SINGLE" ]; then
+            cp "$(ls frames/*.png | head -1)" preview.png
+            ffmpeg -hide_banner -loglevel error -y -i preview.png -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -frames:v 1 preview.mp4 || true
+            ls -lh preview.mp4 2>/dev/null || true
+          else
+            ffmpeg -hide_banner -loglevel error -y -framerate "$FPS" \
+              -i frames/frame_%04d.png \
+              -c:v libx264 -crf 18 -pix_fmt yuv420p -preset medium \
+              final.mp4
+            ls -lh final.mp4
+            ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames,codec_name \
+              -show_entries format=duration,size -of default=noprint_wrappers=1 final.mp4
+          fi
+
+      - name: Summary
+        run: |
+          {
+            echo "### Blender render finished"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| engine | \`${{ inputs.engine }}\` |"
+            echo "| frames | ${{ inputs.frames }} @ ${{ inputs.fps }} fps |"
+            echo "| resolution | ${{ inputs.res_x }}x${{ inputs.res_y }} |"
+            echo "| samples | ${{ inputs.samples }} |"
+            echo "| jobs | ${{ inputs.chunks }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: final-video
+          path: final.mp4
+          retention-days: 30
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-png
+          path: preview.png
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Attach to a release
+        if: inputs.publish_release && inputs.start_frame == '0'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: blender-${{ github.run_number }}
+          name: Blender render · run ${{ github.run_number }}
+          body: |
+            ${{ inputs.frames }} frames @ ${{ inputs.fps }} fps, ${{ inputs.chunks }} jobs, ${{ inputs.engine }}.
+          files: final.mp4
+          prerelease: true
+          token: ${{ secrets.GITHUB_TOKEN }}
