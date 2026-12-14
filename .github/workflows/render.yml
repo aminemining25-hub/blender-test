@@ -48,6 +48,12 @@ on:
         description: "Attach mp4 to a Release"
         type: boolean
         default: false
+      scene:
+        description: "Scene script under blender/"
+        required: true
+        default: "scene.py"
+        type: choice
+        options: [scene.py, football.py]
 
 permissions:
   contents: write
@@ -131,7 +137,7 @@ jobs:
           mkdir -p "out/chunk-${{ matrix.index }}"
           BIN="${{ runner.temp }}/blender/blender"
           "$BIN" --version
-          "$BIN" --background --python blender/scene.py -- \
+          "$BIN" --background --python "blender/${{ inputs.scene }}" -- \
             --out "$PWD/out/chunk-${{ matrix.index }}/frame_" \
             --res-x "${{ inputs.res_x }}" \
             --res-y "${{ inputs.res_y }}" \
