@@ -405,7 +405,7 @@ def main():
     bpy.context.collection.objects.link(fo)
 
     cam_data = bpy.data.cameras.new("Camera")
-    cam_data.lens = 50
+    cam_data.lens = 40
     cam = bpy.data.objects.new("Camera", cam_data)
     bpy.context.collection.objects.link(cam)
     scene.camera = cam
@@ -414,14 +414,16 @@ def main():
     con.target, con.track_axis, con.up_axis = target, "TRACK_NEGATIVE_Z", "UP_Y"
 
     # low sideline broadcast angle, slow pan right following play
-    key_loc(cam, 1, (-2.6, -8.2, 1.35))
-    key_loc(cam, 90, (-0.8, -8.4, 1.25))
-    key_loc(cam, 150, (1.6, -8.6, 1.45))
-    key_loc(cam, 300, (2.8, -8.2, 1.35))
-    key_loc(target, 1, (-1.8, 0.0, 0.55))
-    key_loc(target, 90, (1.8, 0.0, 0.6))
-    key_loc(target, 144, (5.6, -0.3, 0.8))
-    key_loc(target, 300, (3.6, -0.1, 0.7))
+    key_loc(cam, 1, (-2.4, -9.4, 1.5))
+    key_loc(cam, 90, (0.0, -9.6, 1.4))
+    key_loc(cam, 150, (1.6, -9.8, 1.6))
+    key_loc(cam, 210, (2.0, -9.4, 1.5))
+    key_loc(cam, 300, (2.0, -9.2, 1.5))
+    key_loc(target, 1, (-1.2, 0.0, 0.6))
+    key_loc(target, 90, (1.9, 0.0, 0.65))
+    key_loc(target, 144, (4.0, -0.2, 0.85))
+    key_loc(target, 210, (2.8, 0.0, 0.75))
+    key_loc(target, 300, (2.4, 0.0, 0.75))
 
     for o in [kid["root"], keeper["root"], ball, cam, target,
               kid["hipL"], kid["hipR"], kid["kneeL"], kid["kneeR"],
