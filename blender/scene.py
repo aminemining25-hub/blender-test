@@ -250,7 +250,9 @@ def main():
         start, end = args.frames
         scene.frame_start = start
         scene.frame_end = end
-        scene.render.filepath = str(out.parent)
+        # Blender appends the frame number to filepath; keep the stem so
+        # frames land at out/chunk-N/frame_0001.png etc.
+        scene.render.filepath = str(out)
         bpy.ops.render.render(animation=True)
     elif args.frame is not None:
         scene.frame_set(args.frame)
