@@ -228,8 +228,8 @@ def gait(kid, f0, f1, phase=0.0, amp=0.55, knee_amp=0.7):
         key_rot(kid["hipR"], f, (0, amp * sR, 0))
         key_rot(kid["kneeL"], f, (0, -knee_amp * max(0.0, -sL), 0))
         key_rot(kid["kneeR"], f, (0, -knee_amp * max(0.0, -sR), 0))
-        key_rot(kid["shL"], f, (0, -0.45 * sL, 0.12))
-        key_rot(kid["shR"], f, (0, -0.45 * sR, -0.12))
+        key_rot(kid["shL"], f, (0.12, -0.45 * sL, 0))
+        key_rot(kid["shR"], f, (-0.12, -0.45 * sR, 0))
         key_rot(kid["elL"], f, (0, -0.5 - 0.2 * sL, 0))
         key_rot(kid["elR"], f, (0, -0.5 - 0.2 * sR, 0))
 
@@ -237,8 +237,8 @@ def gait(kid, f0, f1, phase=0.0, amp=0.55, knee_amp=0.7):
 def idle_pose(kid, f, arm_z=0.15):
     for k in ("hipL", "hipR", "kneeL", "kneeR"):
         key_rot(kid[k], f, (0, 0, 0))
-    key_rot(kid["shL"], f, (0, 0, arm_z))
-    key_rot(kid["shR"], f, (0, 0, -arm_z))
+    key_rot(kid["shL"], f, (arm_z, 0, 0))
+    key_rot(kid["shR"], f, (-arm_z, 0, 0))
     key_rot(kid["elL"], f, (0, -0.25, 0))
     key_rot(kid["elR"], f, (0, -0.25, 0))
 
@@ -328,9 +328,9 @@ def main():
     key_rot(kid["hipL"], 84, (0, 0.1, 0)); key_rot(kid["kneeL"], 84, (0, -0.2, 0))
     # celebration: arms up f150+, little hops f150-300
     for f in range(120, 151, 10):
-        key_rot(kid["shL"], f, (0, 0, 0.3)); key_rot(kid["shR"], f, (0, 0, -0.3))
-    key_rot(kid["shL"], 150, (0, 0, 2.6)); key_rot(kid["shR"], 150, (0, 0, -2.6))
-    key_rot(kid["shL"], 300, (0, 0, 2.6)); key_rot(kid["shR"], 300, (0, 0, -2.6))
+        key_rot(kid["shL"], f, (0.3, 0, 0)); key_rot(kid["shR"], f, (-0.3, 0, 0))
+    key_rot(kid["shL"], 150, (2.6, 0, 0)); key_rot(kid["shR"], 150, (-2.6, 0, 0))
+    key_rot(kid["shL"], 300, (2.6, 0, 0)); key_rot(kid["shR"], 300, (-2.6, 0, 0))
     key_rot(kid["elL"], 150, (0, -0.15, 0)); key_rot(kid["elR"], 150, (0, -0.15, 0))
     for f in range(150, 301, 15):
         hop = 0.12 if ((f - 150) // 15) % 2 == 0 else 0.0
@@ -369,7 +369,7 @@ def main():
     for f in (84, 96):
         key_rot(keeper["kneeL"], f, (0, -0.45, 0)); key_rot(keeper["kneeR"], f, (0, -0.45, 0))
         key_rot(keeper["hipL"], f, (0, 0.3, 0)); key_rot(keeper["hipR"], f, (0, 0.3, 0))
-        key_rot(keeper["shL"], f, (0, 0, 0.9)); key_rot(keeper["shR"], f, (0, 0, -0.9))
+        key_rot(keeper["shL"], f, (0.9, 0, 0)); key_rot(keeper["shR"], f, (-0.9, 0, 0))
     # WRONG-WAY dive: launched toward +y (his right), ball goes -y corner
     key_loc(keeper["root"], 108, (7.55, 1.15, 0.55))
     key_rot(keeper["root"], 108, (0, -0.7, math.pi))
@@ -405,7 +405,7 @@ def main():
     bpy.context.collection.objects.link(fo)
 
     cam_data = bpy.data.cameras.new("Camera")
-    cam_data.lens = 40
+    cam_data.lens = 42
     cam = bpy.data.objects.new("Camera", cam_data)
     bpy.context.collection.objects.link(cam)
     scene.camera = cam
@@ -414,11 +414,11 @@ def main():
     con.target, con.track_axis, con.up_axis = target, "TRACK_NEGATIVE_Z", "UP_Y"
 
     # low sideline broadcast angle, slow pan right following play
-    key_loc(cam, 1, (-2.4, -9.4, 1.5))
-    key_loc(cam, 90, (0.0, -9.6, 1.4))
-    key_loc(cam, 150, (1.6, -9.8, 1.6))
-    key_loc(cam, 210, (2.0, -9.4, 1.5))
-    key_loc(cam, 300, (2.0, -9.2, 1.5))
+    key_loc(cam, 1, (-2.4, -8.4, 1.6))
+    key_loc(cam, 90, (0.0, -8.6, 1.5))
+    key_loc(cam, 150, (1.6, -8.8, 1.7))
+    key_loc(cam, 210, (2.0, -8.4, 1.6))
+    key_loc(cam, 300, (2.0, -8.2, 1.6))
     key_loc(target, 1, (-1.2, 0.0, 0.6))
     key_loc(target, 90, (1.9, 0.0, 0.65))
     key_loc(target, 144, (4.0, -0.2, 0.85))
