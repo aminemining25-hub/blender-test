@@ -234,11 +234,11 @@ def main():
 
     # ---------- pitch ----------
     grass = mat("Grass", (0.12, 0.45, 0.14), roughness=0.9)
-    pitch = box("Pitch", (-2, 0, -0.06), (26, 12, 0.12), grass)
+    pitch = box("Pitch", (-1, 0, -0.06), (34, 20, 0.12), grass)
     # mowing stripes (slightly lighter bands along x)
     stripe = mat("GrassStripe", (0.16, 0.52, 0.18), roughness=0.9)
-    for i in range(6):
-        box(f"Stripe{i}", (-14 + i * 4.4, 0, 0.005), (2.2, 12, 0.01), stripe)
+    for i in range(8):
+        box(f"Stripe{i}", (-16 + i * 4.4, 0, 0.005), (2.2, 20, 0.01), stripe)
     # white pitch lines
     line = mat("Line", (0.95, 0.95, 0.95), roughness=0.6)
     box("PenaltySpotLine", (3.0, -3.4, 0.012), (0.12, 6.8, 0.012), line)
@@ -384,7 +384,7 @@ def main():
     bpy.context.collection.objects.link(fo)
 
     cam_data = bpy.data.cameras.new("Camera")
-    cam_data.lens = 38
+    cam_data.lens = 50
     cam = bpy.data.objects.new("Camera", cam_data)
     bpy.context.collection.objects.link(cam)
     scene.camera = cam
@@ -393,14 +393,14 @@ def main():
     con.target, con.track_axis, con.up_axis = target, "TRACK_NEGATIVE_Z", "UP_Y"
 
     # low sideline broadcast angle, slow pan right following play
-    key_loc(cam, 1, (-3.2, -9.5, 2.2))
-    key_loc(cam, 90, (-1.2, -9.8, 2.0))
-    key_loc(cam, 150, (1.8, -10.2, 2.4))
-    key_loc(cam, 300, (3.2, -9.6, 2.2))
-    key_loc(target, 1, (-1.5, 0.0, 0.7))
-    key_loc(target, 90, (2.2, 0.0, 0.8))
-    key_loc(target, 144, (6.5, -0.6, 1.0))
-    key_loc(target, 300, (4.5, -0.3, 0.9))
+    key_loc(cam, 1, (-2.6, -8.2, 1.35))
+    key_loc(cam, 90, (-0.8, -8.4, 1.25))
+    key_loc(cam, 150, (1.6, -8.6, 1.45))
+    key_loc(cam, 300, (2.8, -8.2, 1.35))
+    key_loc(target, 1, (-1.8, 0.0, 0.55))
+    key_loc(target, 90, (1.8, 0.0, 0.6))
+    key_loc(target, 144, (5.6, -0.3, 0.8))
+    key_loc(target, 300, (3.6, -0.1, 0.7))
 
     for o in [kid["root"], keeper["root"], ball, cam, target,
               kid["hipL"], kid["hipR"], kid["kneeL"], kid["kneeR"],
