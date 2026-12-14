@@ -132,7 +132,8 @@ def main():
     scene.frame_end = 300
 
     # --- materials -------------------------------------------------------
-    hero_mat = make_material("HeroGold", (1.0, 0.55, 0.12), metallic=0.9, roughness=0.25)
+    hero_mat = make_material("HeroGold", (1.0, 0.62, 0.18), metallic=0.65, roughness=0.28,
+                             emission=(0.45, 0.22, 0.03), emission_strength=0.35)
     orb_mats = [
         make_material("OrbCyan", (0.05, 0.15, 0.2), roughness=0.3,
                       emission=(0.1, 0.8, 1.0), emission_strength=3.0),
@@ -150,22 +151,23 @@ def main():
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
     bg.inputs[0].default_value = (0.008, 0.012, 0.03, 1.0)
-    bg.inputs[1].default_value = 0.6
+    bg.inputs[1].default_value = 0.9
 
     # --- hero torus knot -------------------------------------------------
-    hero = build_curve("HeroKnot", torus_knot_points(), 0.12, hero_mat)
+    hero = build_curve("HeroKnot", torus_knot_points(), 0.15, hero_mat)
     hero.rotation_euler = (math.radians(65), 0, 0)
+    hero.scale = (1.35, 1.35, 1.35)
     # spin + gentle bob
-    key(hero, 1, rotation=(math.radians(65), 0, 0), location=(0, 0, 0))
+    key(hero, 1, rotation=(math.radians(65), 0, 0), location=(0, 0, 0), scale=(1.35, 1.35, 1.35))
     key(hero, 300, rotation=(math.radians(65), 0, math.radians(360)),
-        location=(0, 0, 0.25))
-    key(hero, 150, location=(0, 0, -0.15))
+        location=(0, 0, 0.25), scale=(1.35, 1.35, 1.35))
+    key(hero, 150, location=(0, 0, -0.15), scale=(1.45, 1.45, 1.45))
 
     # --- orbiting spheres ------------------------------------------------
     orbiters = []
     for i, (radius, speed, phase) in enumerate(
-            [(2.0, 1.0, 0.0), (2.6, -0.7, 2.1), (3.1, 0.5, 4.2)]):
-        orb = add_sphere(f"Orb{i}", (0, 0, 0), 0.14, orb_mats[i])
+            [(1.85, 1.0, 0.0), (2.25, -0.7, 2.1), (2.65, 0.5, 4.2)]):
+        orb = add_sphere(f"Orb{i}", (0, 0, 0), 0.18, orb_mats[i])
         orbiters.append((orb, radius, speed, phase))
 
     for frame in range(1, 301, 30):
@@ -188,13 +190,13 @@ def main():
         add_sphere(f"Star{i:03d}", loc, rng.uniform(0.03, 0.09), star_mat)
 
     # --- lights ----------------------------------------------------------
-    add_point_light("KeyLight", (4, -3, 5), (1.0, 0.85, 0.7), 900)
-    add_point_light("FillLight", (-5, 2, 2), (0.4, 0.6, 1.0), 350)
-    add_point_light("RimLight", (0, 5, -3), (1.0, 0.5, 0.9), 500)
+    add_point_light("KeyLight", (4, -3, 5), (1.0, 0.85, 0.7), 1800)
+    add_point_light("FillLight", (-5, 2, 2), (0.4, 0.6, 1.0), 700)
+    add_point_light("RimLight", (0, 5, -3), (1.0, 0.5, 0.9), 900)
 
     # --- camera ----------------------------------------------------------
     cam_data = bpy.data.cameras.new("Camera")
-    cam_data.lens = 42
+    cam_data.lens = 50
     cam = bpy.data.objects.new("Camera", cam_data)
     bpy.context.collection.objects.link(cam)
     scene.camera = cam
@@ -207,8 +209,8 @@ def main():
     con.track_axis = "TRACK_NEGATIVE_Z"
     con.up_axis = "UP_Y"
 
-    end_pos = Vector((1.6, -8.6, 2.4))
-    start_pos = Vector((0.0, -10.5, 1.2))
+    end_pos = Vector((1.1, -6.4, 1.8))
+    start_pos = Vector((0.0, -7.6, 1.0))
     key(cam, 1, location=start_pos, rotation=(math.radians(90), 0, 0))
     key(cam, 300, location=end_pos, rotation=(math.radians(90), 0, 0))
 
