@@ -105,6 +105,7 @@ def parent(child, par):
     # world = par.matrix_world @ basis. Snapshot child world, parent it,
     # then set basis (loc/rot/scale) to the relative transform.
     from mathutils import Matrix
+    bpy.context.view_layer.update()  # data-API objects have stale identity matrix_world until update
     mw = child.matrix_world.copy()
     child.parent = par
     child.matrix_parent_inverse = Matrix.Identity(4)
@@ -140,7 +141,12 @@ def smooth(obj):
 
 
 def make_kid(prefix, shirt, shorts, skin, hair, sock):
-    """Low-poly kid ~1.2m tall. Root empty at ground; x = facing direction."""
+    """Low-poly kid ~1.2m tall. Root empty at ground; x = facing, swing about Y.
+
+    All parts are created at ABSOLUTE world coords and parented ONLY to root
+    (relative TRS preserved). Limbs are single meshes whose origin sits at the
+    joint, so rotating the mesh alone animates the limb -- no nested empties.
+    """
     mats = {
         "skin": mat(prefix + "Skin", skin, roughness=0.65),
         "shirt": mat(prefix + "Shirt", shirt, roughness=0.7),
@@ -152,59 +158,64 @@ def make_kid(prefix, shirt, shorts, skin, hair, sock):
     }
     root = empty(prefix + "Root", (0, 0, 0))
 
-    # legs: hip empties at z=0.62 (shorts bottom), knee at 0.32, foot shoe at ground
-    def leg(side):
-        hip = empty(prefix + "Hip" + side, (0, 0.09 if side == "L" else -0.09, 0.62))
-        parent(hip, root)
-        thigh = cyl(prefix + "Thigh" + side, (0, 0, -0.15), 0.075, 0.30, mats["shorts"])
-        parent(thigh, hip)
-        knee = empty(prefix + "Knee" + side, (0, 0, -0.30))
-        parent(knee, hip)
-        shin = cyl(prefix + "Shin" + side, (0, 0, -0.14), 0.055, 0.28, mats["sock"])
-        parent(shin, knee)
-        shoe = box(prefix + "Shoe" + side, (0.05, 0, -0.27), (0.20, 0.09, 0.07),
+    def par(o):
+        parent(o, root)
+        return o
+
+    # legs: thigh mesh origin at hip (0, +/-0.09, 0.62), hangs down -Z, origin at top.
+    # shin mesh origin at knee (0, +/-0.09, 0.32), hangs down.
+    def leg(side, yoff):
+        thigh = cyl(prefix + "Thigh" + side, (0, yoff, 0.47), 0.075, 0.30, mats["shorts"])
+        # shift geometry so origin == hip height (0.62): move mesh verts down 0.15
+        thigh.data.transform(__import__("mathutils").Matrix.Translation((0, 0, -0.15)))
+        thigh.location = (0, yoff, 0.62)
+        par(thigh)
+        shin = cyl(prefix + "Shin" + side, (0, yoff, 0.18), 0.055, 0.28, mats["sock"])
+        shin.data.transform(__import__("mathutils").Matrix.Translation((0, 0, -0.14)))
+        shin.location = (0, yoff, 0.32)
+        parent(shin, thigh)
+        shoe = box(prefix + "Shoe" + side, (0.05, yoff, 0.05), (0.20, 0.09, 0.07),
                    mats["shoe"], bevel=0.02)
-        parent(shoe, knee)
-        return hip, knee
+        parent(shoe, shin)
+        return thigh, shin
 
-    hipL, kneeL = leg("L")
-    hipR, kneeR = leg("R")
+    thighL, shinL = leg("L", 0.09)
+    thighR, shinR = leg("R", -0.09)
 
-    # torso (shirt) + shorts block
     torso = box(prefix + "Torso", (0, 0, 0.90), (0.24, 0.34, 0.44), mats["shirt"], bevel=0.04)
-    parent(torso, root)
+    par(torso)
     shorts_blk = box(prefix + "ShortsBlk", (0, 0, 0.64), (0.26, 0.36, 0.14), mats["shorts"], bevel=0.03)
-    parent(shorts_blk, root)
+    par(shorts_blk)
 
-    # arms: shoulder empties at z=1.08, elbow at -0.26
-    def arm(side):
-        sh = empty(prefix + "Sh" + side, (0, 0.21 if side == "L" else -0.21, 1.08))
-        parent(sh, root)
-        up = cyl(prefix + "UpArm" + side, (0, 0, -0.13), 0.06, 0.28, mats["shirt"])
-        parent(up, sh)
-        el = empty(prefix + "El" + side, (0, 0, -0.26))
-        parent(el, sh)
-        fo = cyl(prefix + "FoArm" + side, (0, 0, -0.12), 0.05, 0.26, mats["skin"])
-        parent(fo, el)
-        hand = sph(prefix + "Hand" + side, (0, 0, -0.26), 0.05, mats["skin"])
-        parent(hand, el)
-        return sh, el
+    # arms: upper-arm mesh origin at shoulder (0, +/-0.21, 1.08); forearm origin at elbow z=0.82
+    def arm(side, yoff):
+        up = cyl(prefix + "UpArm" + side, (0, yoff, 0.95), 0.06, 0.28, mats["shirt"])
+        up.data.transform(__import__("mathutils").Matrix.Translation((0, 0, -0.13)))
+        up.location = (0, yoff, 1.08)
+        par(up)
+        fo = cyl(prefix + "FoArm" + side, (0, yoff, 0.70), 0.05, 0.26, mats["skin"])
+        fo.data.transform(__import__("mathutils").Matrix.Translation((0, 0, -0.12)))
+        fo.location = (0, yoff, 0.82)
+        parent(fo, up)
+        hand = sph(prefix + "Hand" + side, (0, yoff, 0.56), 0.055, mats["skin"])
+        parent(hand, fo)
+        return up, fo
 
-    shL, elL = arm("L")
-    shR, elR = arm("R")
+    upL, foL = arm("L", 0.21)
+    upR, foR = arm("R", -0.21)
 
-    # head + hair cap + eyes
     head = sph(prefix + "Head", (0, 0, 1.32), 0.16, mats["skin"])
-    parent(head, root)
+    par(head)
     hairm = sph(prefix + "Hair", (-0.02, 0, 1.40), 0.165, mats["hair"], scale=(1, 1, 0.75))
-    parent(hairm, root)
-    for s in (1, -1):
-        eye = sph(prefix + f"Eye{s}", (0.145, 0.06 * s, 1.34), 0.018, mats["dark"])
-        parent(eye, root)
+    par(hairm)
+    for si, sgn in enumerate((1, -1)):
+        eye = sph(prefix + f"Eye{si}", (0.145, 0.06 * sgn, 1.34), 0.018, mats["dark"])
+        par(eye)
 
     return {
-        "root": root, "hipL": hipL, "hipR": hipR, "kneeL": kneeL, "kneeR": kneeR,
-        "shL": shL, "shR": shR, "elL": elL, "elR": elR,
+        "root": root,
+        "hipL": thighL, "hipR": thighR, "kneeL": shinL, "kneeR": shinR,
+        "shL": upL, "shR": upR, "elL": foL, "elR": foR,
     }
 
 
