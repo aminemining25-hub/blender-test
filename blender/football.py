@@ -101,8 +101,18 @@ def empty(name, loc):
 
 
 def parent(child, par):
+    # Preserve world transform without matrix_parent_inverse tricks:
+    # world = par.matrix_world @ basis. Snapshot child world, parent it,
+    # then set basis (loc/rot/scale) to the relative transform.
+    from mathutils import Matrix
+    mw = child.matrix_world.copy()
     child.parent = par
-    child.matrix_parent_inverse = par.matrix_world.inverted()
+    child.matrix_parent_inverse = Matrix.Identity(4)
+    rel = par.matrix_world.inverted() @ mw
+    loc, rot, scl = rel.decompose()
+    child.location = loc
+    child.rotation_euler = rot.to_euler()
+    child.scale = scl
 
 
 def key_loc(o, f, loc):
@@ -146,11 +156,11 @@ def make_kid(prefix, shirt, shorts, skin, hair, sock):
     def leg(side):
         hip = empty(prefix + "Hip" + side, (0, 0.09 if side == "L" else -0.09, 0.62))
         parent(hip, root)
-        thigh = cyl(prefix + "Thigh" + side, (0, 0, -0.15), 0.055, 0.28, mats["shorts"])
+        thigh = cyl(prefix + "Thigh" + side, (0, 0, -0.15), 0.075, 0.30, mats["shorts"])
         parent(thigh, hip)
         knee = empty(prefix + "Knee" + side, (0, 0, -0.30))
         parent(knee, hip)
-        shin = cyl(prefix + "Shin" + side, (0, 0, -0.14), 0.04, 0.26, mats["sock"])
+        shin = cyl(prefix + "Shin" + side, (0, 0, -0.14), 0.055, 0.28, mats["sock"])
         parent(shin, knee)
         shoe = box(prefix + "Shoe" + side, (0.05, 0, -0.27), (0.20, 0.09, 0.07),
                    mats["shoe"], bevel=0.02)
@@ -170,11 +180,11 @@ def make_kid(prefix, shirt, shorts, skin, hair, sock):
     def arm(side):
         sh = empty(prefix + "Sh" + side, (0, 0.21 if side == "L" else -0.21, 1.08))
         parent(sh, root)
-        up = cyl(prefix + "UpArm" + side, (0, 0, -0.13), 0.045, 0.26, mats["shirt"])
+        up = cyl(prefix + "UpArm" + side, (0, 0, -0.13), 0.06, 0.28, mats["shirt"])
         parent(up, sh)
         el = empty(prefix + "El" + side, (0, 0, -0.26))
         parent(el, sh)
-        fo = cyl(prefix + "FoArm" + side, (0, 0, -0.12), 0.038, 0.24, mats["skin"])
+        fo = cyl(prefix + "FoArm" + side, (0, 0, -0.12), 0.05, 0.26, mats["skin"])
         parent(fo, el)
         hand = sph(prefix + "Hand" + side, (0, 0, -0.26), 0.05, mats["skin"])
         parent(hand, el)
@@ -203,14 +213,14 @@ def gait(kid, f0, f1, phase=0.0, amp=0.55, knee_amp=0.7):
     for f in range(f0, f1 + 1, 6):
         ph = phase + (f - f0) / 6.0 * (math.pi / 2.0)
         sL, sR = math.sin(ph), math.sin(ph + math.pi)
-        key_rot(kid["hipL"], f, (amp * sL, 0, 0))
-        key_rot(kid["hipR"], f, (amp * sR, 0, 0))
-        key_rot(kid["kneeL"], f, (-knee_amp * max(0.0, -sL), 0, 0))
-        key_rot(kid["kneeR"], f, (-knee_amp * max(0.0, -sR), 0, 0))
-        key_rot(kid["shL"], f, (-0.45 * sL, 0, 0.12))
-        key_rot(kid["shR"], f, (-0.45 * sR, 0, -0.12))
-        key_rot(kid["elL"], f, (-0.5 - 0.2 * sL, 0, 0))
-        key_rot(kid["elR"], f, (-0.5 - 0.2 * sR, 0, 0))
+        key_rot(kid["hipL"], f, (0, amp * sL, 0))
+        key_rot(kid["hipR"], f, (0, amp * sR, 0))
+        key_rot(kid["kneeL"], f, (0, -knee_amp * max(0.0, -sL), 0))
+        key_rot(kid["kneeR"], f, (0, -knee_amp * max(0.0, -sR), 0))
+        key_rot(kid["shL"], f, (0, -0.45 * sL, 0.12))
+        key_rot(kid["shR"], f, (0, -0.45 * sR, -0.12))
+        key_rot(kid["elL"], f, (0, -0.5 - 0.2 * sL, 0))
+        key_rot(kid["elR"], f, (0, -0.5 - 0.2 * sR, 0))
 
 
 def idle_pose(kid, f, arm_z=0.15):
@@ -218,8 +228,8 @@ def idle_pose(kid, f, arm_z=0.15):
         key_rot(kid[k], f, (0, 0, 0))
     key_rot(kid["shL"], f, (0, 0, arm_z))
     key_rot(kid["shR"], f, (0, 0, -arm_z))
-    key_rot(kid["elL"], f, (-0.25, 0, 0))
-    key_rot(kid["elR"], f, (-0.25, 0, 0))
+    key_rot(kid["elL"], f, (0, -0.25, 0))
+    key_rot(kid["elR"], f, (0, -0.25, 0))
 
 
 def main():
@@ -300,17 +310,17 @@ def main():
     key_loc(kid["root"], 300, (1.75, 0.15, 0.0))
     gait(kid, 1, 60, phase=0.4, amp=0.6)
     # wind-up: right leg back (f66-78), swing through (f84), follow-through (f90)
-    key_rot(kid["hipR"], 66, (0.15, 0, 0)); key_rot(kid["kneeR"], 66, (-0.3, 0, 0))
-    key_rot(kid["hipR"], 78, (-0.7, 0, 0)); key_rot(kid["kneeR"], 78, (-1.5, 0, 0))
-    key_rot(kid["hipR"], 84, (0.9, 0, 0)); key_rot(kid["kneeR"], 84, (-0.15, 0, 0))
-    key_rot(kid["hipR"], 96, (0.55, 0, 0)); key_rot(kid["kneeR"], 96, (-0.5, 0, 0))
-    key_rot(kid["hipL"], 84, (0.1, 0, 0)); key_rot(kid["kneeL"], 84, (-0.2, 0, 0))
+    key_rot(kid["hipR"], 66, (0, 0.15, 0)); key_rot(kid["kneeR"], 66, (0, -0.3, 0))
+    key_rot(kid["hipR"], 78, (0, -0.7, 0)); key_rot(kid["kneeR"], 78, (0, -1.5, 0))
+    key_rot(kid["hipR"], 84, (0, 0.9, 0)); key_rot(kid["kneeR"], 84, (0, -0.15, 0))
+    key_rot(kid["hipR"], 96, (0, 0.55, 0)); key_rot(kid["kneeR"], 96, (0, -0.5, 0))
+    key_rot(kid["hipL"], 84, (0, 0.1, 0)); key_rot(kid["kneeL"], 84, (0, -0.2, 0))
     # celebration: arms up f150+, little hops f150-300
     for f in range(120, 151, 10):
         key_rot(kid["shL"], f, (0, 0, 0.3)); key_rot(kid["shR"], f, (0, 0, -0.3))
     key_rot(kid["shL"], 150, (0, 0, 2.6)); key_rot(kid["shR"], 150, (0, 0, -2.6))
     key_rot(kid["shL"], 300, (0, 0, 2.6)); key_rot(kid["shR"], 300, (0, 0, -2.6))
-    key_rot(kid["elL"], 150, (-0.15, 0, 0)); key_rot(kid["elR"], 150, (-0.15, 0, 0))
+    key_rot(kid["elL"], 150, (0, -0.15, 0)); key_rot(kid["elR"], 150, (0, -0.15, 0))
     for f in range(150, 301, 15):
         hop = 0.12 if ((f - 150) // 15) % 2 == 0 else 0.0
         key_loc(kid["root"], f, (1.75, 0.15, hop))
@@ -346,8 +356,8 @@ def main():
     key_rot(keeper["root"], 84, (0, 0, math.pi))
     # ready stance: knees bent, arms out
     for f in (84, 96):
-        key_rot(keeper["kneeL"], f, (-0.45, 0, 0)); key_rot(keeper["kneeR"], f, (-0.45, 0, 0))
-        key_rot(keeper["hipL"], f, (0.3, 0, 0)); key_rot(keeper["hipR"], f, (0.3, 0, 0))
+        key_rot(keeper["kneeL"], f, (0, -0.45, 0)); key_rot(keeper["kneeR"], f, (0, -0.45, 0))
+        key_rot(keeper["hipL"], f, (0, 0.3, 0)); key_rot(keeper["hipR"], f, (0, 0.3, 0))
         key_rot(keeper["shL"], f, (0, 0, 0.9)); key_rot(keeper["shR"], f, (0, 0, -0.9))
     # WRONG-WAY dive: launched toward +y (his right), ball goes -y corner
     key_loc(keeper["root"], 108, (7.55, 1.15, 0.55))
